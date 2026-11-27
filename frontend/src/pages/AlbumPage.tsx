@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ALBUM_TYPE_LABELS, api } from '../api'
+import { ALBUM_TYPE_LABELS, api, thumbnailUrl } from '../api'
 import { AlbumCard } from '../components/AlbumCard'
 import { AlbumForm } from '../components/AlbumForm'
 import { Modal } from '../components/Modal'
 import { PhotoGrid } from '../components/PhotoGrid'
+import { ShareDialog } from '../components/ShareDialog'
 import { UploadButton } from '../components/UploadButton'
 import { formatDateRange, useLoad } from '../util'
 
@@ -15,6 +16,7 @@ export function AlbumPage() {
   const photoState = useLoad(() => api.albumPhotos(id), [id])
   const allAlbums = useLoad(() => api.albums(), [id])
   const [editing, setEditing] = useState(false)
+  const [sharing, setSharing] = useState(false)
 
   const album = albumState.data
   const error = albumState.error ?? photoState.error
@@ -55,6 +57,9 @@ export function AlbumPage() {
           {dates && <p className="muted">{dates}</p>}
         </div>
         <div className="page-header__actions">
+          <button type="button" className="button" onClick={() => setSharing(true)}>
+            {album.shareToken ? 'Geteilt 🔗' : 'Teilen'}
+          </button>
           <button type="button" className="button" onClick={() => setEditing(true)}>
             Bearbeiten
           </button>
@@ -84,9 +89,15 @@ export function AlbumPage() {
         ) : photoState.data.length === 0 ? (
           <p className="muted">Noch keine Fotos in diesem Album.</p>
         ) : (
-          <PhotoGrid photos={photoState.data} linkSuffix={`?album=${album.id}`} />
+          <PhotoGrid
+            photos={photoState.data}
+            thumbUrl={thumbnailUrl}
+            linkTo={(photoId) => `/photos/${photoId}?album=${album.id}`}
+          />
         )}
       </section>
+
+      {sharing && <ShareDialog album={album} onChange={albumState.setData} onClose={() => setSharing(false)} />}
 
       {editing && (
         <Modal title="Album bearbeiten" onClose={() => setEditing(false)}>

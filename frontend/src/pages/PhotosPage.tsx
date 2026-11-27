@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from 'react-router'
-import { api } from '../api'
+import { api, thumbnailUrl } from '../api'
 import { PhotoGrid } from '../components/PhotoGrid'
 import { UploadButton } from '../components/UploadButton'
 import { useLoad } from '../util'
@@ -31,7 +31,11 @@ export function PhotosPage() {
       ) : photos.length === 0 ? (
         <p className="muted">{unsorted ? 'Alles einsortiert.' : 'Noch keine Fotos hochgeladen.'}</p>
       ) : (
-        <PhotoGrid photos={photos} linkSuffix={unsorted ? '?from=unsorted' : '?from=all'} />
+        <PhotoGrid
+          photos={photos}
+          thumbUrl={thumbnailUrl}
+          linkTo={(id) => `/photos/${id}${unsorted ? '?from=unsorted' : '?from=all'}`}
+        />
       )}
     </>
   )

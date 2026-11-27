@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router'
 import './App.css'
 import { AuthProvider, useAuth } from './auth'
@@ -7,8 +8,24 @@ import { AlbumsPage } from './pages/AlbumsPage'
 import { LoginPage } from './pages/LoginPage'
 import { PhotoPage } from './pages/PhotoPage'
 import { PhotosPage } from './pages/PhotosPage'
+import { PublicAlbumPage } from './pages/PublicAlbumPage'
+import { PublicPhotoPage } from './pages/PublicPhotoPage'
 
-function Shell() {
+/** Öffentliche Freigabe-Links: ohne Login, ohne Navigation in den privaten Bereich. */
+function PublicLayout({ children }: { children: ReactNode }) {
+  return (
+    <div className="app">
+      <header className="app-header">
+        <span className="app-header__title">Fotos</span>
+        <span className="muted app-header__badge">Nur ansehen</span>
+      </header>
+      <main className="app-main">{children}</main>
+    </div>
+  )
+}
+
+/** Privater Bereich: alles hinter dem Login. */
+function PrivateShell() {
   const { user, logout } = useAuth()
 
   if (!user) {
@@ -59,7 +76,25 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <Shell />
+        <Routes>
+          <Route
+            path="/s/:token"
+            element={
+              <PublicLayout>
+                <PublicAlbumPage />
+              </PublicLayout>
+            }
+          />
+          <Route
+            path="/s/:token/photos/:id"
+            element={
+              <PublicLayout>
+                <PublicPhotoPage />
+              </PublicLayout>
+            }
+          />
+          <Route path="*" element={<PrivateShell />} />
+        </Routes>
       </AuthProvider>
     </BrowserRouter>
   )

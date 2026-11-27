@@ -28,6 +28,7 @@ public final class Dtos {
 			LocalDate endDate,
 			long photoCount,
 			Long coverPhotoId,
+			String shareToken,
 			Instant createdAt) {
 	}
 
@@ -69,5 +70,29 @@ public final class Dtos {
 	}
 
 	public record CommentRequest(@NotBlank @Size(max = 5000) String text) {
+	}
+
+	// ---------- Öffentliche Freigabe (Nur-Lese, ohne Login) ----------
+
+	/**
+	 * Bewusst ohne Dateiname und GPS-Koordinaten: Ein Freigabe-Link kann weitergeleitet
+	 * werden, der Aufnahmeort (z. B. die eigene Wohnung) soll dabei nicht mitwandern.
+	 */
+	public record PublicPhotoDto(
+			Long id,
+			String description,
+			LocalDateTime takenAt,
+			Integer width,
+			Integer height,
+			List<CommentDto> comments) {
+	}
+
+	public record PublicAlbumDto(
+			String name,
+			AlbumType type,
+			String description,
+			LocalDate startDate,
+			LocalDate endDate,
+			List<PublicPhotoDto> photos) {
 	}
 }

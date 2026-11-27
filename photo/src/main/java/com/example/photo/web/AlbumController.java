@@ -62,6 +62,19 @@ public class AlbumController {
 		albums.delete(id);
 	}
 
+	/** Freigabe-Link erstellen (oder bestehenden liefern). */
+	@PostMapping("/{id}/share")
+	public AlbumDto share(@PathVariable Long id) {
+		return albums.share(id);
+	}
+
+	/** Freigabe beenden. */
+	@DeleteMapping("/{id}/share")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void unshare(@PathVariable Long id) {
+		albums.unshare(id);
+	}
+
 	@GetMapping("/{id}/photos")
 	public List<PhotoDto> photos(@PathVariable Long id) {
 		return photos.list(id, false);

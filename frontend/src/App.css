@@ -374,11 +374,32 @@ textarea {
 
 .photo-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 1rem 8px;
+  align-items: start;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.photo-grid__item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+/* Beschreibung unter dem Bild, max. 3 Zeilen; der volle Text steht im Tooltip und auf der Foto-Seite. */
+.photo-caption {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  white-space: pre-line;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 
 .photo-tile {
@@ -582,6 +603,82 @@ textarea {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 1rem;
+}
+
+/* ---------- Teilen ---------- */
+
+.share {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.share p {
+  margin: 0;
+}
+
+.share__qr {
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+  padding: 0.75rem;
+  border-radius: var(--radius);
+  /* QR-Codes brauchen hellen Hintergrund, auch im Dark Mode */
+  background: #fff;
+}
+
+.share__qr img {
+  width: min(240px, 100%);
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.share__link {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.share__link input {
+  font-size: 0.85rem;
+}
+
+.share__hint {
+  font-size: 0.85rem;
+}
+
+.share__actions {
+  flex-wrap: wrap;
+}
+
+.share__actions .button--danger {
+  margin-right: auto;
+}
+
+/* ---------- Öffentliche Ansicht ---------- */
+
+.app-header__badge {
+  font-size: 0.8rem;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.photo-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.public-error {
+  max-width: 28rem;
+  margin: 4rem auto;
+  text-align: center;
+}
+
+.public-error p {
+  margin-top: 0.5rem;
 }
 
 /* ---------- Backend-Status ---------- */

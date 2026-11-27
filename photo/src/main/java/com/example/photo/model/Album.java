@@ -57,6 +57,10 @@ public class Album {
 	private LocalDate startDate;
 	private LocalDate endDate;
 
+	/** Geheimer Schlüssel für den öffentlichen Nur-Lese-Link; null = nicht freigegeben. */
+	@Column(unique = true, length = 64)
+	private String shareToken;
+
 	@CreationTimestamp
 	@Column(nullable = false, updatable = false)
 	private Instant createdAt;

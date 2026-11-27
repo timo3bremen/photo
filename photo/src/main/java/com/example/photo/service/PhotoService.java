@@ -39,7 +39,7 @@ public class PhotoService {
 			"image/webp", ".webp",
 			"image/gif", ".gif");
 
-	private static final Sort ALBUM_ORDER = Sort.by(Order.asc("takenAt").nullsLast(), Order.asc("id"));
+	static final Sort ALBUM_ORDER = Sort.by(Order.asc("takenAt").nullsLast(), Order.asc("id"));
 	private static final Sort NEWEST_FIRST = Sort.by(Order.desc("takenAt").nullsLast(), Order.desc("id"));
 
 	public record StoredFile(Path path, String contentType, String filename) {
@@ -221,7 +221,7 @@ public class PhotoService {
 				p.getComments().size());
 	}
 
-	private static CommentDto toDto(Comment c) {
+	static CommentDto toDto(Comment c) {
 		return new CommentDto(c.getId(), c.getAuthor(), c.getText(), c.getCreatedAt());
 	}
 

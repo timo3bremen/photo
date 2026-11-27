@@ -23,6 +23,8 @@ export interface Album {
   endDate: string | null
   photoCount: number
   coverPhotoId: number | null
+  /** Geheimer Schlüssel des Freigabe-Links; null = nicht freigegeben. */
+  shareToken: string | null
   createdAt: string
 }
 
@@ -62,6 +64,25 @@ export interface Comment {
   author: string | null
   text: string
   createdAt: string
+}
+
+/** Foto in einem freigegebenen Album (ohne Dateiname und GPS). */
+export interface PublicPhoto {
+  id: number
+  description: string | null
+  takenAt: string | null
+  width: number | null
+  height: number | null
+  comments: Comment[]
+}
+
+export interface PublicAlbum {
+  name: string
+  type: AlbumType
+  description: string | null
+  startDate: string | null
+  endDate: string | null
+  photos: PublicPhoto[]
 }
 
 // ---------- Sitzung ----------
@@ -170,6 +191,8 @@ export const api = {
     request<Album>(`/api/albums/${id}`, { method: 'PUT', body: json(input) }),
   deleteAlbum: (id: number) => request<void>(`/api/albums/${id}`, { method: 'DELETE' }),
   albumPhotos: (id: number) => request<Photo[]>(`/api/albums/${id}/photos`),
+  shareAlbum: (id: number) => request<Album>(`/api/albums/${id}/share`, { method: 'POST' }),
+  unshareAlbum: (id: number) => request<void>(`/api/albums/${id}/share`, { method: 'DELETE' }),
 
   photos: (unsorted = false) => request<Photo[]>(`/api/photos${unsorted ? '?unsorted=true' : ''}`),
   photo: (id: number) => request<Photo>(`/api/photos/${id}`),
@@ -195,4 +218,20 @@ export function thumbnailUrl(photoId: number) {
 
 export function photoUrl(photoId: number) {
   return `${API_URL}/api/photos/${photoId}/file?access_token=${encodeURIComponent(token ?? '')}`
+}
+
+// ---------- Öffentliche Freigabe (ohne Login) ----------
+
+/** Link, den der QR-Code enthält: zeigt auf die öffentliche Ansicht dieses Frontends. */
+export function shareLink(shareToken: string) {
+  return `${window.location.origin}/s/${shareToken}`
+}
+
+export const publicApi = {
+  album: (shareToken: string) =>
+    request<PublicAlbum>(`/api/public/shares/${encodeURIComponent(shareToken)}`, {}, false),
+  thumbnailUrl: (shareToken: string, photoId: number) =>
+    `${API_URL}/api/public/shares/${encodeURIComponent(shareToken)}/photos/${photoId}/thumbnail`,
+  photoUrl: (shareToken: string, photoId: number) =>
+    `${API_URL}/api/public/shares/${encodeURIComponent(shareToken)}/photos/${photoId}/file`,
 }

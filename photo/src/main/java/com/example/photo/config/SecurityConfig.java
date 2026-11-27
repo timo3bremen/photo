@@ -57,6 +57,8 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 						.requestMatchers("/api/health").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+						// Freigegebene Alben: Zugriff über den geheimen Schlüssel im Pfad, nur lesend.
+						.requestMatchers(HttpMethod.GET, "/api/public/**").permitAll()
 						.anyRequest().authenticated())
 				.oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()));
 		return http.build();

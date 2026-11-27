@@ -178,6 +178,88 @@ class ApiIntegrationTest {
 						});
 	}
 
+	@Test
+	void shareLinkGivesReadOnlyAccessToAlbumOnly() throws Exception {
+		String token = login("tester", "test-passwort");
+
+		long shared = id(createAlbum(token, "Hochzeit"));
+		long secret = id(createAlbum(token, "Privat"));
+		long sharedPhoto = id(upload(token, shared));
+		long secretPhoto = id(upload(token, secret));
+		client.patch().uri("/api/photos/{id}", sharedPhoto).header(HttpHeaders.AUTHORIZATION, bearer(token))
+				.contentType(MediaType.APPLICATION_JSON).body(Map.of("description", "Der Tanz"))
+				.retrieve().toBodilessEntity();
+
+		// Noch nicht freigegeben
+		Map<String, Object> album = client.get().uri("/api/albums/{id}", shared)
+				.header(HttpHeaders.AUTHORIZATION, bearer(token)).retrieve().body(MAP);
+		assertThat(album.get("shareToken")).isNull();
+
+		// Freigeben; zweiter Aufruf liefert denselben Link
+		String share = (String) client.post().uri("/api/albums/{id}/share", shared)
+				.header(HttpHeaders.AUTHORIZATION, bearer(token)).retrieve().body(MAP).get("shareToken");
+		assertThat(share).hasSizeGreaterThanOrEqualTo(40);
+		assertThat(client.post().uri("/api/albums/{id}/share", shared)
+				.header(HttpHeaders.AUTHORIZATION, bearer(token)).retrieve().body(MAP).get("shareToken")).isEqualTo(share);
+
+		// Ohne Login lesbar, ohne Dateiname/GPS
+		Map<String, Object> pub = client.get().uri("/api/public/shares/{t}", share).retrieve().body(MAP);
+		assertThat(pub).containsEntry("name", "Hochzeit");
+		List<?> photos = (List<?>) pub.get("photos");
+		assertThat(photos).hasSize(1);
+		@SuppressWarnings("unchecked")
+		Map<String, Object> photo = (Map<String, Object>) photos.get(0);
+		assertThat(photo.get("description")).isEqualTo("Der Tanz");
+		assertThat(photo).doesNotContainKeys("originalFilename", "latitude", "longitude");
+
+		byte[] thumb = client.get().uri("/api/public/shares/{t}/photos/{p}/thumbnail", share, sharedPhoto)
+				.retrieve().body(byte[].class);
+		assertThat(thumb).isNotEmpty();
+		client.get().uri("/api/public/shares/{t}/photos/{p}/file", share, sharedPhoto).retrieve().toBodilessEntity();
+
+		// Fotos aus anderen Alben sind über den Link nicht erreichbar
+		expectStatus(() -> client.get().uri("/api/public/shares/{t}/photos/{p}/file", share, secretPhoto)
+				.retrieve().toBodilessEntity(), HttpStatus.NOT_FOUND);
+
+		// Nur lesend: Schreiben ohne Login bleibt verboten
+		expectStatus(() -> client.post().uri("/api/photos/{id}/comments", sharedPhoto)
+				.contentType(MediaType.APPLICATION_JSON).body(Map.of("text", "Spam"))
+				.retrieve().toBodilessEntity(), HttpStatus.UNAUTHORIZED);
+
+		// Falscher Schlüssel
+		expectStatus(() -> client.get().uri("/api/public/shares/{t}", "x".repeat(43))
+				.retrieve().toBodilessEntity(), HttpStatus.NOT_FOUND);
+
+		// Freigabe beenden: Link ist sofort tot
+		client.delete().uri("/api/albums/{id}/share", shared)
+				.header(HttpHeaders.AUTHORIZATION, bearer(token)).retrieve().toBodilessEntity();
+		expectStatus(() -> client.get().uri("/api/public/shares/{t}", share)
+				.retrieve().toBodilessEntity(), HttpStatus.NOT_FOUND);
+		expectStatus(() -> client.get().uri("/api/public/shares/{t}/photos/{p}/thumbnail", share, sharedPhoto)
+				.retrieve().toBodilessEntity(), HttpStatus.NOT_FOUND);
+	}
+
+	private Map<String, Object> createAlbum(String token, String name) {
+		return client.post().uri("/api/albums").header(HttpHeaders.AUTHORIZATION, bearer(token))
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(Map.of("name", name, "type", "FOLDER"))
+				.retrieve().body(MAP);
+	}
+
+	private Map<String, Object> upload(String token, long albumId) throws Exception {
+		return client.post().uri("/api/photos?albumId={id}", albumId)
+				.header(HttpHeaders.AUTHORIZATION, bearer(token))
+				.contentType(MediaType.MULTIPART_FORM_DATA)
+				.body(filePart(jpeg(400, 300), MediaType.IMAGE_JPEG, "bild.jpg"))
+				.retrieve().body(MAP);
+	}
+
+	private static void expectStatus(Runnable call, HttpStatus status) {
+		assertThatThrownBy(call::run)
+				.isInstanceOfSatisfying(HttpClientErrorException.class,
+						e -> assertThat(e.getStatusCode()).isEqualTo(status));
+	}
+
 	private String login(String user, String password) {
 		Map<String, Object> response = client.post().uri("/api/auth/login")
 				.contentType(MediaType.APPLICATION_JSON)

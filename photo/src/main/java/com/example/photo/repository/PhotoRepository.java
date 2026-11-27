@@ -16,5 +16,7 @@ public interface PhotoRepository extends JpaRepository<Photo, Long> {
 
 	long countByAlbumsId(Long albumId);
 
+	boolean existsByIdAndAlbumsId(Long id, Long albumId);
+
 	Optional<Photo> findFirstByAlbumsIdOrderByTakenAtAscIdAsc(Long albumId);
 }

@@ -1,5 +1,7 @@
 package com.example.photo.service;
 
+import java.security.SecureRandom;
+import java.util.Base64;
 import java.util.List;
 
 import org.springframework.data.domain.Sort;
@@ -18,6 +20,8 @@ import com.example.photo.web.dto.Dtos.AlbumRequest;
 @Service
 @Transactional
 public class AlbumService {
+
+	private static final SecureRandom RANDOM = new SecureRandom();
 
 	private final AlbumRepository albums;
 	private final PhotoRepository photos;
@@ -58,6 +62,22 @@ public class AlbumService {
 		albums.detachChildren(id);
 		photos.findByAlbumsId(id, Sort.unsorted()).forEach(p -> p.getAlbums().remove(album));
 		albums.delete(album);
+	}
+
+	/** Erstellt einen Freigabe-Link (oder liefert den bestehenden). */
+	public AlbumDto share(Long id) {
+		Album album = find(id);
+		if (album.getShareToken() == null) {
+			byte[] bytes = new byte[32];
+			RANDOM.nextBytes(bytes);
+			album.setShareToken(Base64.getUrlEncoder().withoutPadding().encodeToString(bytes));
+		}
+		return toDto(album);
+	}
+
+	/** Beendet die Freigabe: Der bisherige Link funktioniert danach nicht mehr. */
+	public void unshare(Long id) {
+		find(id).setShareToken(null);
 	}
 
 	Album find(Long id) {
@@ -102,6 +122,7 @@ public class AlbumService {
 				a.getEndDate(),
 				photos.countByAlbumsId(a.getId()),
 				coverId,
+				a.getShareToken(),
 				a.getCreatedAt());
 	}
 
