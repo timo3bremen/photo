@@ -1,4 +1,5 @@
 import './App.css'
+import { BackendStatus } from './BackendStatus'
 
 function App() {
   return (
@@ -15,6 +16,10 @@ function App() {
           </p>
         </section>
       </main>
+
+      <footer className="app-footer">
+        <BackendStatus />
+      </footer>
     </div>
   )
 }

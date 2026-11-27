@@ -37,3 +37,32 @@
   color: var(--muted);
   line-height: 1.5;
 }
+
+.app-footer {
+  padding: 0.75rem 1.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.backend-status {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.backend-status__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.backend-status--ok .backend-status__dot {
+  background: #2e9d5b;
+}
+
+.backend-status--down .backend-status__dot {
+  background: #d14343;
+}
