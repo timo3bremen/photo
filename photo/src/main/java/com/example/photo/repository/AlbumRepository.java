@@ -1,17 +1,15 @@
 package com.example.photo.repository;
 
-import java.util.List;
-
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.example.photo.model.Album;
-import com.example.photo.model.AlbumType;
 
 public interface AlbumRepository extends JpaRepository<Album, Long> {
 
-	List<Album> findByTypeOrderByNameAsc(AlbumType type);
-
-	List<Album> findByParentIdOrderByNameAsc(Long parentId);
-
-	List<Album> findByParentIsNullOrderByNameAsc();
+	@Modifying
+	@Query("update Album a set a.parent = null where a.parent.id = :id")
+	void detachChildren(@Param("id") Long id);
 }

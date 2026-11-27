@@ -1,0 +1,73 @@
+package com.example.photo.web.dto;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Set;
+
+import com.example.photo.model.AlbumType;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+/** Datenobjekte der REST-API. */
+public final class Dtos {
+
+	private Dtos() {
+	}
+
+	public record AlbumDto(
+			Long id,
+			String name,
+			AlbumType type,
+			String description,
+			Long parentId,
+			LocalDate startDate,
+			LocalDate endDate,
+			long photoCount,
+			Long coverPhotoId,
+			Instant createdAt) {
+	}
+
+	public record AlbumRequest(
+			@NotBlank @Size(max = 200) String name,
+			@NotNull AlbumType type,
+			@Size(max = 10000) String description,
+			Long parentId,
+			LocalDate startDate,
+			LocalDate endDate) {
+	}
+
+	public record AlbumRef(Long id, String name, AlbumType type) {
+	}
+
+	public record PhotoDto(
+			Long id,
+			String originalFilename,
+			String contentType,
+			long sizeBytes,
+			Integer width,
+			Integer height,
+			String description,
+			LocalDateTime takenAt,
+			Double latitude,
+			Double longitude,
+			Instant uploadedAt,
+			List<AlbumRef> albums,
+			int commentCount) {
+	}
+
+	/** Teil-Update: Felder, die null sind, bleiben unverändert. */
+	public record PhotoUpdateRequest(
+			@Size(max = 10000) String description,
+			Set<Long> albumIds) {
+	}
+
+	public record CommentDto(Long id, String author, String text, Instant createdAt) {
+	}
+
+	public record CommentRequest(@NotBlank @Size(max = 5000) String text) {
+	}
+}

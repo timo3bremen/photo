@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { API_URL, apiGet } from './api'
+import { API_URL, health } from './api'
 
 type Status = 'checking' | 'ok' | 'down'
 
@@ -13,9 +13,7 @@ export function BackendStatus() {
   const [status, setStatus] = useState<Status>('checking')
 
   useEffect(() => {
-    apiGet<{ status: string }>('/api/health')
-      .then((r) => setStatus(r.status === 'ok' ? 'ok' : 'down'))
-      .catch(() => setStatus('down'))
+    health().then((ok) => setStatus(ok ? 'ok' : 'down'))
   }, [])
 
   return (

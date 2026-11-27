@@ -1,0 +1,111 @@
+package com.example.photo.service;
+
+import java.util.List;
+
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.example.photo.model.Album;
+import com.example.photo.model.AlbumType;
+import com.example.photo.repository.AlbumRepository;
+import com.example.photo.repository.PhotoRepository;
+import com.example.photo.web.dto.Dtos.AlbumDto;
+import com.example.photo.web.dto.Dtos.AlbumRequest;
+
+@Service
+@Transactional
+public class AlbumService {
+
+	private final AlbumRepository albums;
+	private final PhotoRepository photos;
+
+	public AlbumService(AlbumRepository albums, PhotoRepository photos) {
+		this.albums = albums;
+		this.photos = photos;
+	}
+
+	@Transactional(readOnly = true)
+	public List<AlbumDto> list(AlbumType type) {
+		return albums.findAll(Sort.by("name")).stream()
+				.filter(a -> type == null || a.getType() == type)
+				.map(this::toDto)
+				.toList();
+	}
+
+	@Transactional(readOnly = true)
+	public AlbumDto get(Long id) {
+		return toDto(find(id));
+	}
+
+	public AlbumDto create(AlbumRequest request) {
+		Album album = new Album();
+		apply(album, request);
+		return toDto(albums.save(album));
+	}
+
+	public AlbumDto update(Long id, AlbumRequest request) {
+		Album album = find(id);
+		apply(album, request);
+		return toDto(album);
+	}
+
+	/** Löscht das Album. Die Fotos bleiben erhalten, Unterordner wandern auf die oberste Ebene. */
+	public void delete(Long id) {
+		Album album = find(id);
+		albums.detachChildren(id);
+		photos.findByAlbumsId(id, Sort.unsorted()).forEach(p -> p.getAlbums().remove(album));
+		albums.delete(album);
+	}
+
+	Album find(Long id) {
+		return albums.findById(id).orElseThrow(() -> new NotFoundException("Album", id));
+	}
+
+	private void apply(Album album, AlbumRequest request) {
+		if (request.startDate() != null && request.endDate() != null
+				&& request.endDate().isBefore(request.startDate())) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enddatum liegt vor dem Startdatum");
+		}
+		album.setName(request.name().trim());
+		album.setType(request.type());
+		album.setDescription(blankToNull(request.description()));
+		album.setStartDate(request.startDate());
+		album.setEndDate(request.endDate());
+		album.setParent(request.parentId() == null ? null : validParent(album, request.parentId()));
+	}
+
+	private Album validParent(Album album, Long parentId) {
+		Album parent = find(parentId);
+		for (Album a = parent; a != null; a = a.getParent()) {
+			if (album.getId() != null && album.getId().equals(a.getId())) {
+				throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+						"Ein Ordner kann nicht in sich selbst oder einem seiner Unterordner liegen");
+			}
+		}
+		return parent;
+	}
+
+	private AlbumDto toDto(Album a) {
+		Long coverId = photos.findFirstByAlbumsIdOrderByTakenAtAscIdAsc(a.getId())
+				.map(p -> p.getId())
+				.orElse(null);
+		return new AlbumDto(
+				a.getId(),
+				a.getName(),
+				a.getType(),
+				a.getDescription(),
+				a.getParent() == null ? null : a.getParent().getId(),
+				a.getStartDate(),
+				a.getEndDate(),
+				photos.countByAlbumsId(a.getId()),
+				coverId,
+				a.getCreatedAt());
+	}
+
+	static String blankToNull(String s) {
+		return s == null || s.isBlank() ? null : s.trim();
+	}
+}
