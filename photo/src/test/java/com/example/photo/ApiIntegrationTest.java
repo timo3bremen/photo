@@ -8,13 +8,19 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import javax.imageio.ImageIO;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpHeaders;
@@ -22,11 +28,17 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpEntity;
+import org.springframework.http.ResponseEntity;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
+
+import com.example.photo.model.Photo;
+import com.example.photo.repository.PhotoRepository;
+import com.example.photo.service.GeocodingJob;
+import com.example.photo.service.PlaceLookup;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -40,6 +52,28 @@ class ApiIntegrationTest {
 
 	@Value("${local.server.port}")
 	int port;
+
+	@Autowired
+	PhotoRepository photoRepository;
+
+	@Autowired
+	GeocodingJob geocodingJob;
+
+	@Autowired
+	PlaceLookup placeLookup;
+
+	/**
+	 * Stub statt Nominatim. Bewusst zusätzlich (@Primary) statt @MockitoBean: So wird die
+	 * echte NominatimPlaceLookup trotzdem erzeugt und ein Konfigurationsfehler fällt auf.
+	 */
+	@TestConfiguration
+	static class StubPlaceLookup {
+		@Bean
+		@Primary
+		PlaceLookup placeLookupStub() {
+			return Mockito.mock(PlaceLookup.class);
+		}
+	}
 
 	RestClient client;
 
@@ -113,8 +147,8 @@ class ApiIntegrationTest {
 		byte[] thumb = client.get().uri("/api/photos/{id}/thumbnail?access_token={t}", photoId, token)
 				.retrieve().body(byte[].class);
 		BufferedImage thumbImage = ImageIO.read(new ByteArrayInputStream(thumb));
-		assertThat(thumbImage.getWidth()).isEqualTo(600);
-		assertThat(thumbImage.getHeight()).isEqualTo(400);
+		assertThat(thumbImage.getHeight()).isEqualTo(720);
+		assertThat(thumbImage.getWidth()).isEqualTo(1080);
 
 		// Beschreibung setzen
 		Map<String, Object> updated = client.patch().uri("/api/photos/{id}", photoId)
@@ -174,8 +208,109 @@ class ApiIntegrationTest {
 				.isInstanceOfSatisfying(HttpClientErrorException.class,
 						e -> {
 							assertThat(e.getStatusCode()).isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
-							assertThat(e.getResponseBodyAsString()).contains("Nur JPEG");
+							assertThat(e.getResponseBodyAsString()).contains("Nur Fotos");
 						});
+	}
+
+	@Test
+	void videoUploadSupportsRangeRequests() {
+		String token = login("tester", "test-passwort");
+		long albumId = id(createAlbum(token, "Videos"));
+
+		byte[] content = new byte[4096];
+		for (int i = 0; i < content.length; i++) {
+			content[i] = (byte) i;
+		}
+		Map<String, Object> video = client.post().uri("/api/photos?albumId={id}", albumId)
+				.header(HttpHeaders.AUTHORIZATION, bearer(token))
+				.contentType(MediaType.MULTIPART_FORM_DATA)
+				.body(filePart(content, MediaType.parseMediaType("video/mp4"), "clip.mp4"))
+				.retrieve().body(MAP);
+		long videoId = id(video);
+		assertThat(video).containsEntry("video", true).containsEntry("contentType", "video/mp4")
+				.containsEntry("sizeBytes", 4096);
+
+		// Ohne Content-Type (manche Handys): Dateiendung entscheidet
+		Map<String, Object> mov = client.post().uri("/api/photos")
+				.header(HttpHeaders.AUTHORIZATION, bearer(token))
+				.contentType(MediaType.MULTIPART_FORM_DATA)
+				.body(filePart(content, MediaType.APPLICATION_OCTET_STREAM, "IMG_0001.MOV"))
+				.retrieve().body(MAP);
+		assertThat(mov).containsEntry("video", true).containsEntry("contentType", "video/quicktime");
+
+		// Fotos sind keine Videos
+		Map<String, Object> photo = client.post().uri("/api/photos")
+				.header(HttpHeaders.AUTHORIZATION, bearer(token))
+				.contentType(MediaType.MULTIPART_FORM_DATA)
+				.body(filePart(jpegUnchecked(), MediaType.IMAGE_JPEG, "a.jpg"))
+				.retrieve().body(MAP);
+		assertThat(photo).containsEntry("video", false);
+		assertThat(photo.get("durationSeconds")).isNull();
+
+		// Videos spulen: Browser fragen Teilbereiche an (iOS Safari spielt sonst gar nicht ab)
+		ResponseEntity<byte[]> part = client.get().uri("/api/photos/{id}/file?access_token={t}", videoId, token)
+				.header(HttpHeaders.RANGE, "bytes=100-199")
+				.retrieve().toEntity(byte[].class);
+		assertThat(part.getStatusCode()).isEqualTo(HttpStatus.PARTIAL_CONTENT);
+		assertThat(part.getBody()).hasSize(100).startsWith(content[100], content[101]);
+		assertThat(part.getHeaders().getFirst(HttpHeaders.CONTENT_RANGE)).isEqualTo("bytes 100-199/4096");
+		assertThat(part.getHeaders().getContentType()).hasToString("video/mp4");
+
+		// Kein ffmpeg bzw. kaputtes Video: kein Vorschaubild, statt das Video als Bild auszuliefern
+		expectStatus(() -> client.get().uri("/api/photos/{id}/thumbnail?access_token={t}", videoId, token)
+				.retrieve().toBodilessEntity(), HttpStatus.NOT_FOUND);
+
+		// Auch über einen Freigabe-Link abspielbar
+		String share = (String) client.post().uri("/api/albums/{id}/share", albumId)
+				.header(HttpHeaders.AUTHORIZATION, bearer(token)).retrieve().body(MAP).get("shareToken");
+		Map<String, Object> pub = client.get().uri("/api/public/shares/{t}", share).retrieve().body(MAP);
+		@SuppressWarnings("unchecked")
+		Map<String, Object> pubVideo = ((List<Map<String, Object>>) pub.get("photos")).get(0);
+		assertThat(pubVideo).containsEntry("video", true);
+		ResponseEntity<byte[]> pubPart = client.get().uri("/api/public/shares/{t}/photos/{p}/file", share, videoId)
+				.header(HttpHeaders.RANGE, "bytes=0-9")
+				.retrieve().toEntity(byte[].class);
+		assertThat(pubPart.getStatusCode()).isEqualTo(HttpStatus.PARTIAL_CONTENT);
+		assertThat(pubPart.getBody()).hasSize(10);
+	}
+
+	@Test
+	void placeNameIsLookedUpOnceFromGps() throws Exception {
+		String token = login("tester", "test-passwort");
+		long withGps = id(upload(token, id(createAlbum(token, "Rom"))));
+		long sameSpot = id(upload(token, id(createAlbum(token, "Rom 2"))));
+		Photo a = photoRepository.findById(withGps).orElseThrow();
+		a.setLatitude(41.89021);
+		a.setLongitude(12.49223);
+		photoRepository.save(a);
+		Photo b = photoRepository.findById(sameSpot).orElseThrow();
+		b.setLatitude(41.89034); // ~15 m daneben: kein zweiter Aufruf
+		b.setLongitude(12.49201);
+		photoRepository.save(b);
+
+		Mockito.reset(placeLookup);
+		Mockito.when(placeLookup.lookup(41.89, 12.492)).thenReturn(Optional.of("Rom, Italien"));
+		geocodingJob.resolvePending();
+		Mockito.verify(placeLookup, Mockito.times(1)).lookup(Mockito.anyDouble(), Mockito.anyDouble());
+
+		Map<String, Object> photo = client.get().uri("/api/photos/{id}", withGps)
+				.header(HttpHeaders.AUTHORIZATION, bearer(token)).retrieve().body(MAP);
+		assertThat(photo).containsEntry("placeName", "Rom, Italien");
+
+		// Nur einmal: Ein zweiter Lauf fragt nicht erneut
+		Mockito.clearInvocations(placeLookup);
+		geocodingJob.resolvePending();
+		Mockito.verifyNoInteractions(placeLookup);
+
+		// Ortsname ist eine Ortsangabe und bleibt aus Freigaben draußen
+		long shared = id(createAlbum(token, "Freigabe"));
+		client.patch().uri("/api/photos/{id}", withGps).header(HttpHeaders.AUTHORIZATION, bearer(token))
+				.contentType(MediaType.APPLICATION_JSON).body(Map.of("albumIds", List.of(shared)))
+				.retrieve().toBodilessEntity();
+		String share = (String) client.post().uri("/api/albums/{id}/share", shared)
+				.header(HttpHeaders.AUTHORIZATION, bearer(token)).retrieve().body(MAP).get("shareToken");
+		Map<String, Object> pub = client.get().uri("/api/public/shares/{t}", share).retrieve().body(MAP);
+		assertThat(pub.toString()).doesNotContain("Rom, Italien");
 	}
 
 	@Test
@@ -283,6 +418,14 @@ class ApiIntegrationTest {
 
 	private static long id(Map<String, Object> map) {
 		return ((Number) map.get("id")).longValue();
+	}
+
+	private static byte[] jpegUnchecked() {
+		try {
+			return jpeg(40, 30);
+		} catch (Exception e) {
+			throw new IllegalStateException(e);
+		}
 	}
 
 	private static byte[] jpeg(int width, int height) throws Exception {

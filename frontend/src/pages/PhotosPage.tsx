@@ -35,6 +35,7 @@ export function PhotosPage() {
           photos={photos}
           thumbUrl={thumbnailUrl}
           linkTo={(id) => `/photos/${id}${unsorted ? '?from=unsorted' : '?from=all'}`}
+          actions={{ onChanged: reload }}
         />
       )}
     </>

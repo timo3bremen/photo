@@ -22,7 +22,13 @@ import net.coobird.thumbnailator.Thumbnails;
 public class StorageService {
 
 	private static final Logger log = LoggerFactory.getLogger(StorageService.class);
-	private static final int THUMBNAIL_SIZE = 600;
+	/**
+	 * Vorschaubilder werden auf diese Höhe skaliert (Breite passend, max. {@link #THUMBNAIL_MAX_WIDTH}).
+	 * Das Raster zeigt Bilder ungeschnitten in Zeilen gleicher Höhe; 720 px reichen auch für
+	 * hochauflösende Displays. Bis Ende 2026 waren es max. 600×600 (siehe {@link ThumbnailUpgrader}).
+	 */
+	public static final int THUMBNAIL_HEIGHT = 720;
+	public static final int THUMBNAIL_MAX_WIDTH = 2400;
 
 	private final Path originals;
 	private final Path thumbs;
@@ -47,17 +53,17 @@ public class StorageService {
 	}
 
 	/**
-	 * Erzeugt ein Vorschaubild (max. 600 px, EXIF-Drehung berücksichtigt).
+	 * Erzeugt ein Vorschaubild (720 px hoch, EXIF-Drehung berücksichtigt).
 	 * Bei Formaten, die Java nicht lesen kann (z. B. WebP), wird kein Vorschaubild
 	 * erzeugt; dann wird das Original ausgeliefert.
 	 */
 	public boolean createThumbnail(String key) {
 		try {
 			Thumbnails.of(original(key).toFile())
-					.size(THUMBNAIL_SIZE, THUMBNAIL_SIZE)
+					.size(THUMBNAIL_MAX_WIDTH, THUMBNAIL_HEIGHT)
 					.imageType(BufferedImage.TYPE_INT_RGB)
 					.outputFormat("jpg")
-					.outputQuality(0.82)
+					.outputQuality(0.85)
 					.toFile(thumbnail(key).toFile());
 			return true;
 		} catch (IOException | RuntimeException e) {

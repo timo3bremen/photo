@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { ALBUM_TYPE_LABELS, ALBUM_TYPES, api, photoUrl, type Album, type Photo } from '../api'
+import { ALBUM_TYPE_LABELS, ALBUM_TYPES, api, photoUrl, thumbnailUrl, type Album, type Photo } from '../api'
 import { useAuth } from '../auth'
-import { formatBytes, formatDateTime, useLoad } from '../util'
+import { formatBytes, formatDateTime, formatDuration, useLoad } from '../util'
 
 export function PhotoPage() {
   const id = Number(useParams().id)
@@ -23,7 +23,8 @@ export function PhotoPage() {
   if (!photo) return <p className="muted">Lädt …</p>
 
   async function remove() {
-    if (!window.confirm('Dieses Foto endgültig löschen? Beschreibung und Kommentare gehen ebenfalls verloren.')) return
+    const what = photo?.video ? 'Dieses Video' : 'Dieses Foto'
+    if (!window.confirm(`${what} endgültig löschen? Beschreibung und Kommentare gehen ebenfalls verloren.`)) return
     await api.deletePhoto(id)
     navigate(back.to)
   }
@@ -35,9 +36,15 @@ export function PhotoPage() {
       </Link>
 
       <div className="photo-detail">
-        <a href={photoUrl(photo.id)} target="_blank" rel="noreferrer" className="photo-detail__image">
-          <img src={photoUrl(photo.id)} alt={photo.description ?? photo.originalFilename ?? 'Foto'} />
-        </a>
+        {photo.video ? (
+          <div className="photo-detail__image">
+            <video src={photoUrl(photo.id)} poster={thumbnailUrl(photo.id)} controls playsInline preload="metadata" />
+          </div>
+        ) : (
+          <a href={photoUrl(photo.id)} target="_blank" rel="noreferrer" className="photo-detail__image">
+            <img src={photoUrl(photo.id)} alt={photo.description ?? photo.originalFilename ?? 'Foto'} />
+          </a>
+        )}
 
         <aside className="photo-detail__side">
           <DescriptionEditor photo={photo} onSaved={photoState.setData} />
@@ -45,7 +52,7 @@ export function PhotoPage() {
           <PhotoInfo photo={photo} />
           <Comments photoId={photo.id} />
           <button type="button" className="button button--danger button--small" onClick={remove}>
-            Foto löschen
+            {photo.video ? 'Video' : 'Foto'} löschen
           </button>
         </aside>
       </div>
@@ -200,6 +207,7 @@ function PhotoInfo({ photo }: { photo: Photo }) {
           <>
             <dt>Ort</dt>
             <dd>
+              {photo.placeName && <span className="place-name">{photo.placeName}</span>}
               <a
                 href={`https://www.openstreetmap.org/?mlat=${photo.latitude}&mlon=${photo.longitude}#map=15/${photo.latitude}/${photo.longitude}`}
                 target="_blank"
@@ -210,16 +218,27 @@ function PhotoInfo({ photo }: { photo: Photo }) {
             </dd>
           </>
         )}
-        {photo.width && photo.height && (
+        {photo.video && photo.durationSeconds !== null && (
           <>
-            <dt>Größe</dt>
-            <dd>
-              {photo.width} × {photo.height} px · {formatBytes(photo.sizeBytes)}
-            </dd>
+            <dt>Länge</dt>
+            <dd>{formatDuration(photo.durationSeconds)}</dd>
           </>
         )}
+        <dt>Größe</dt>
+        <dd>
+          {photo.width && photo.height ? `${photo.width} × ${photo.height} px · ` : ''}
+          {formatBytes(photo.sizeBytes)}
+        </dd>
         <dt>Datei</dt>
-        <dd className="truncate">{photo.originalFilename}</dd>
+        <dd className="truncate">
+          {photo.video ? (
+            <a href={photoUrl(photo.id)} download={photo.originalFilename ?? undefined}>
+              {photo.originalFilename ?? 'Herunterladen'}
+            </a>
+          ) : (
+            photo.originalFilename
+          )}
+        </dd>
         <dt>Hochgeladen</dt>
         <dd>{formatDateTime(photo.uploadedAt)}</dd>
       </dl>

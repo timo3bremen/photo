@@ -50,10 +50,15 @@ export interface Photo {
   sizeBytes: number
   width: number | null
   height: number | null
+  video: boolean
+  /** Nur bei Videos. */
+  durationSeconds: number | null
   description: string | null
   takenAt: string | null
   latitude: number | null
   longitude: number | null
+  /** Ortsname aus den GPS-Daten (wird im Hintergrund nachgeschlagen, kann noch fehlen). */
+  placeName: string | null
   uploadedAt: string
   albums: AlbumRef[]
   commentCount: number
@@ -73,6 +78,8 @@ export interface PublicPhoto {
   takenAt: string | null
   width: number | null
   height: number | null
+  video: boolean
+  durationSeconds: number | null
   comments: Comment[]
 }
 
@@ -140,22 +147,69 @@ async function request<T>(path: string, init: RequestInit = {}, withAuth = true)
     throw new ApiError(401, 'Bitte erneut anmelden')
   }
   if (!res.ok) {
-    let message = res.statusText || `Fehler ${res.status}`
-    try {
-      const body = await res.json()
-      message = body.message || body.detail || body.error || message
-    } catch {
-      // keine JSON-Antwort
-    }
-    if (res.status === 413) {
-      message = 'Datei zu groß (max. 50 MB)'
-    }
-    throw new ApiError(res.status, message)
+    throw new ApiError(res.status, errorMessage(res.status, res.statusText, await res.text().catch(() => '')))
   }
   if (res.status === 204) {
     return undefined as T
   }
   return res.json() as Promise<T>
+}
+
+/** Fehlermeldung aus einer Spring-Fehlerantwort ({ message, detail, error }). */
+function errorMessage(status: number, statusText: string, body: string): string {
+  if (status === 413) return `Datei zu groß (max. ${formatMaxSize()})`
+  let message = statusText || `Fehler ${status}`
+  try {
+    const parsed = JSON.parse(body)
+    message = parsed.message || parsed.detail || parsed.error || message
+  } catch {
+    // keine JSON-Antwort
+  }
+  return message
+}
+
+/** Größte erlaubte Datei, muss zu spring.servlet.multipart.max-file-size und nginx passen. */
+export const MAX_UPLOAD_BYTES = 1024 * 1024 * 1024
+
+function formatMaxSize() {
+  return `${Math.round(MAX_UPLOAD_BYTES / 1024 / 1024 / 1024)} GB`
+}
+
+/** Fotos und Videos, die das Backend annimmt (siehe PhotoService.ALLOWED_TYPES). */
+export const UPLOAD_ACCEPT =
+  'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm,video/3gpp,.mov,.mp4,.m4v'
+
+/**
+ * Lädt eine Datei hoch und meldet den Fortschritt in Bytes.
+ * XMLHttpRequest statt fetch, weil nur XHR den Upload-Fortschritt liefert.
+ * Netzwerkfehler (z. B. Handy hat die Seite im Hintergrund pausiert) → ApiError mit Status 0.
+ */
+function uploadWithProgress<T>(path: string, form: FormData, onProgress: (loaded: number) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `${API_URL}${path}`)
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+    xhr.upload.onprogress = (e) => onProgress(e.loaded)
+    xhr.onerror = () => reject(new ApiError(0, 'Verbindung unterbrochen'))
+    xhr.ontimeout = () => reject(new ApiError(0, 'Zeitüberschreitung'))
+    xhr.onabort = () => reject(new ApiError(0, 'Abgebrochen'))
+    xhr.onload = () => {
+      if (xhr.status === 401) {
+        clearSession()
+        onUnauthorized()
+        reject(new ApiError(401, 'Bitte erneut anmelden'))
+      } else if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          resolve(JSON.parse(xhr.responseText) as T)
+        } catch {
+          reject(new ApiError(xhr.status, 'Ungültige Antwort vom Server'))
+        }
+      } else {
+        reject(new ApiError(xhr.status, errorMessage(xhr.status, xhr.statusText, xhr.responseText)))
+      }
+    }
+    xhr.send(form)
+  })
 }
 
 const json = (body: unknown) => JSON.stringify(body)
@@ -199,10 +253,11 @@ export const api = {
   updatePhoto: (id: number, patch: { description?: string; albumIds?: number[] }) =>
     request<Photo>(`/api/photos/${id}`, { method: 'PATCH', body: json(patch) }),
   deletePhoto: (id: number) => request<void>(`/api/photos/${id}`, { method: 'DELETE' }),
-  uploadPhoto: (file: File, albumId?: number) => {
+  /** Foto oder Video hochladen; onProgress bekommt die bisher gesendeten Bytes. */
+  uploadPhoto: (file: File, albumId: number | undefined, onProgress: (loaded: number) => void) => {
     const form = new FormData()
     form.append('file', file)
-    return request<Photo>(`/api/photos${albumId ? `?albumId=${albumId}` : ''}`, { method: 'POST', body: form })
+    return uploadWithProgress<Photo>(`/api/photos${albumId ? `?albumId=${albumId}` : ''}`, form, onProgress)
   },
 
   comments: (photoId: number) => request<Comment[]>(`/api/photos/${photoId}/comments`),
@@ -211,9 +266,15 @@ export const api = {
   deleteComment: (id: number) => request<void>(`/api/comments/${id}`, { method: 'DELETE' }),
 }
 
+/**
+ * Version der Vorschaubilder. Hochzählen, wenn das Backend sie in anderer Größe erzeugt:
+ * Browser cachen sie ein Jahr lang und würden sonst die alten weiter zeigen.
+ */
+const THUMB_VERSION = 2
+
 /** Bild-URLs für img-Tags: Das Token steckt im Query-Parameter, weil img keine Header senden kann. */
 export function thumbnailUrl(photoId: number) {
-  return `${API_URL}/api/photos/${photoId}/thumbnail?access_token=${encodeURIComponent(token ?? '')}`
+  return `${API_URL}/api/photos/${photoId}/thumbnail?v=${THUMB_VERSION}&access_token=${encodeURIComponent(token ?? '')}`
 }
 
 export function photoUrl(photoId: number) {
@@ -231,7 +292,7 @@ export const publicApi = {
   album: (shareToken: string) =>
     request<PublicAlbum>(`/api/public/shares/${encodeURIComponent(shareToken)}`, {}, false),
   thumbnailUrl: (shareToken: string, photoId: number) =>
-    `${API_URL}/api/public/shares/${encodeURIComponent(shareToken)}/photos/${photoId}/thumbnail`,
+    `${API_URL}/api/public/shares/${encodeURIComponent(shareToken)}/photos/${photoId}/thumbnail?v=${THUMB_VERSION}`,
   photoUrl: (shareToken: string, photoId: number) =>
     `${API_URL}/api/public/shares/${encodeURIComponent(shareToken)}/photos/${photoId}/file`,
 }

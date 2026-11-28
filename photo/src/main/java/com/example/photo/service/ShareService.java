@@ -78,6 +78,8 @@ public class ShareService {
 				p.getTakenAt(),
 				p.getWidth(),
 				p.getHeight(),
+				p.isVideo(),
+				p.getDurationSeconds(),
 				p.getComments().stream().map(PhotoService::toDto).toList());
 	}
 }

@@ -28,9 +28,22 @@ export function PublicPhotoPage() {
 
       <div className="photo-detail">
         <div>
-          <a href={publicApi.photoUrl(token, photo.id)} target="_blank" rel="noreferrer" className="photo-detail__image">
-            <img src={publicApi.photoUrl(token, photo.id)} alt={photo.description ?? 'Foto'} />
-          </a>
+          {photo.video ? (
+            <div className="photo-detail__image">
+              <video
+                key={photo.id}
+                src={publicApi.photoUrl(token, photo.id)}
+                poster={publicApi.thumbnailUrl(token, photo.id)}
+                controls
+                playsInline
+                preload="metadata"
+              />
+            </div>
+          ) : (
+            <a href={publicApi.photoUrl(token, photo.id)} target="_blank" rel="noreferrer" className="photo-detail__image">
+              <img src={publicApi.photoUrl(token, photo.id)} alt={photo.description ?? 'Foto'} />
+            </a>
+          )}
           <nav className="photo-nav">
             {prev ? (
               <Link to={`/s/${token}/photos/${prev.id}`} className="button button--small">

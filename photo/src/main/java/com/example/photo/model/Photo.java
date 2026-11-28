@@ -26,7 +26,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Ein Foto. Die Bilddatei liegt auf der Festplatte des Servers, hier stehen nur
+ * Ein Foto oder Video (erkennbar am {@link #contentType}). Die Datei liegt auf der Festplatte des Servers, hier stehen nur
  * Verweis und Metadaten.
  */
 @Entity
@@ -55,6 +55,9 @@ public class Photo {
 	private Integer width;
 	private Integer height;
 
+	/** Nur bei Videos: Länge in Sekunden. */
+	private Double durationSeconds;
+
 	@Column(columnDefinition = "text")
 	private String description;
 
@@ -64,6 +67,17 @@ public class Photo {
 	/** GPS-Koordinaten aus den EXIF-Daten, falls vorhanden. */
 	private Double latitude;
 	private Double longitude;
+
+	/** Ortsname zu den GPS-Koordinaten, z. B. "Trastevere, Rom, Italien" (siehe GeocodingJob). */
+	@Column(length = 300)
+	private String placeName;
+
+	/**
+	 * true = Ort wurde nachgeschlagen (placeName kann trotzdem null sein, z. B. auf dem Meer).
+	 * Bewusst Boolean statt boolean: Hibernate legt die Spalte nachträglich an, bestehende
+	 * Zeilen haben dann NULL.
+	 */
+	private Boolean placeResolved;
 
 	@CreationTimestamp
 	@Column(nullable = false, updatable = false)
@@ -79,4 +93,8 @@ public class Photo {
 	@OneToMany(mappedBy = "photo", cascade = CascadeType.ALL, orphanRemoval = true)
 	@OrderBy("createdAt ASC")
 	private List<Comment> comments = new ArrayList<>();
+
+	public boolean isVideo() {
+		return contentType != null && contentType.startsWith("video/");
+	}
 }

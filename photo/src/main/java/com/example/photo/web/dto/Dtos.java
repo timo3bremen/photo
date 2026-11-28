@@ -51,10 +51,15 @@ public final class Dtos {
 			long sizeBytes,
 			Integer width,
 			Integer height,
+			boolean video,
+			/** Nur bei Videos, sonst null. */
+			Double durationSeconds,
 			String description,
 			LocalDateTime takenAt,
 			Double latitude,
 			Double longitude,
+			/** Ortsname aus den GPS-Daten, null solange (noch) unbekannt. */
+			String placeName,
 			Instant uploadedAt,
 			List<AlbumRef> albums,
 			int commentCount) {
@@ -84,6 +89,8 @@ public final class Dtos {
 			LocalDateTime takenAt,
 			Integer width,
 			Integer height,
+			boolean video,
+			Double durationSeconds,
 			List<CommentDto> comments) {
 	}
 

@@ -32,12 +32,32 @@ import com.example.photo.web.dto.Dtos.PhotoUpdateRequest;
 @Transactional
 public class PhotoService {
 
-	/** Erlaubte Bildformate und die Dateiendung, unter der sie gespeichert werden. */
+	/** Erlaubte Formate und die Dateiendung, unter der sie gespeichert werden. */
 	private static final Map<String, String> ALLOWED_TYPES = Map.of(
 			"image/jpeg", ".jpg",
 			"image/png", ".png",
 			"image/webp", ".webp",
-			"image/gif", ".gif");
+			"image/gif", ".gif",
+			"video/mp4", ".mp4",
+			"video/quicktime", ".mov",
+			"video/webm", ".webm",
+			"video/3gpp", ".3gp");
+
+	/**
+	 * Manche Handy-Browser schicken keinen oder einen allgemeinen Typ
+	 * (application/octet-stream). Dann entscheidet die Dateiendung.
+	 */
+	private static final Map<String, String> TYPES_BY_EXTENSION = Map.of(
+			"jpg", "image/jpeg",
+			"jpeg", "image/jpeg",
+			"png", "image/png",
+			"webp", "image/webp",
+			"gif", "image/gif",
+			"mp4", "video/mp4",
+			"m4v", "video/mp4",
+			"mov", "video/quicktime",
+			"webm", "video/webm",
+			"3gp", "video/3gpp");
 
 	static final Sort ALBUM_ORDER = Sort.by(Order.asc("takenAt").nullsLast(), Order.asc("id"));
 	private static final Sort NEWEST_FIRST = Sort.by(Order.desc("takenAt").nullsLast(), Order.desc("id"));
@@ -49,13 +69,15 @@ public class PhotoService {
 	private final AlbumRepository albums;
 	private final CommentRepository comments;
 	private final StorageService storage;
+	private final VideoService videos;
 
 	public PhotoService(PhotoRepository photos, AlbumRepository albums, CommentRepository comments,
-			StorageService storage) {
+			StorageService storage, VideoService videos) {
 		this.photos = photos;
 		this.albums = albums;
 		this.comments = comments;
 		this.storage = storage;
+		this.videos = videos;
 	}
 
 	// ---------- Fotos ----------
@@ -85,11 +107,11 @@ public class PhotoService {
 		if (file == null || file.isEmpty()) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Keine Datei übermittelt");
 		}
-		String contentType = file.getContentType() == null ? "" : file.getContentType().toLowerCase();
+		String contentType = contentType(file);
 		String extension = ALLOWED_TYPES.get(contentType);
 		if (extension == null) {
 			throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE,
-					"Nur JPEG, PNG, WebP und GIF werden unterstützt");
+					"Nur Fotos (JPEG, PNG, WebP, GIF) und Videos (MP4, MOV, WebM, 3GP) werden unterstützt");
 		}
 		Album album = albumId == null ? null
 				: albums.findById(albumId).orElseThrow(() -> new NotFoundException("Album", albumId));
@@ -102,19 +124,30 @@ public class PhotoService {
 		}
 
 		try {
-			ImageInfo info = ImageInfo.read(storage.original(key));
-			storage.createThumbnail(key);
-
 			Photo photo = new Photo();
 			photo.setStorageKey(key);
 			photo.setOriginalFilename(truncate(file.getOriginalFilename(), 255));
 			photo.setContentType(contentType);
 			photo.setSizeBytes(file.getSize());
-			photo.setWidth(info.width());
-			photo.setHeight(info.height());
-			photo.setTakenAt(info.takenAt());
-			photo.setLatitude(info.latitude());
-			photo.setLongitude(info.longitude());
+
+			if (photo.isVideo()) {
+				VideoInfo info = videos.probe(storage.original(key));
+				videos.createThumbnail(storage.original(key), storage.thumbnail(key));
+				photo.setWidth(info.width());
+				photo.setHeight(info.height());
+				photo.setDurationSeconds(info.durationSeconds());
+				photo.setTakenAt(info.takenAt());
+				photo.setLatitude(info.latitude());
+				photo.setLongitude(info.longitude());
+			} else {
+				ImageInfo info = ImageInfo.read(storage.original(key));
+				storage.createThumbnail(key);
+				photo.setWidth(info.width());
+				photo.setHeight(info.height());
+				photo.setTakenAt(info.takenAt());
+				photo.setLatitude(info.latitude());
+				photo.setLongitude(info.longitude());
+			}
 			if (album != null) {
 				photo.getAlbums().add(album);
 			}
@@ -155,13 +188,19 @@ public class PhotoService {
 				photo.getOriginalFilename());
 	}
 
-	/** Vorschaubild, oder das Original, falls keins erzeugt werden konnte. */
+	/**
+	 * Vorschaubild, oder bei Fotos das Original, falls keins erzeugt werden konnte.
+	 * Videos ohne Vorschaubild: 404 (das Frontend zeigt dann einen Platzhalter).
+	 */
 	@Transactional(readOnly = true)
 	public StoredFile thumbnail(Long id) {
 		Photo photo = find(id);
 		Path thumb = storage.thumbnail(photo.getStorageKey());
 		if (Files.exists(thumb)) {
 			return new StoredFile(thumb, "image/jpeg", null);
+		}
+		if (photo.isVideo()) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Kein Vorschaubild für dieses Video");
 		}
 		return new StoredFile(storage.original(photo.getStorageKey()), photo.getContentType(), null);
 	}
@@ -212,10 +251,13 @@ public class PhotoService {
 				p.getSizeBytes(),
 				p.getWidth(),
 				p.getHeight(),
+				p.isVideo(),
+				p.getDurationSeconds(),
 				p.getDescription(),
 				p.getTakenAt(),
 				p.getLatitude(),
 				p.getLongitude(),
+				p.getPlaceName(),
 				p.getUploadedAt(),
 				albumRefs,
 				p.getComments().size());
@@ -223,6 +265,23 @@ public class PhotoService {
 
 	static CommentDto toDto(Comment c) {
 		return new CommentDto(c.getId(), c.getAuthor(), c.getText(), c.getCreatedAt());
+	}
+
+	private static String contentType(MultipartFile file) {
+		String type = file.getContentType() == null ? "" : file.getContentType().toLowerCase();
+		int semicolon = type.indexOf(';');
+		if (semicolon >= 0) {
+			type = type.substring(0, semicolon).trim();
+		}
+		if (ALLOWED_TYPES.containsKey(type)) {
+			return type;
+		}
+		String name = file.getOriginalFilename();
+		int dot = name == null ? -1 : name.lastIndexOf('.');
+		if (dot >= 0 && (type.isEmpty() || type.equals("application/octet-stream"))) {
+			return TYPES_BY_EXTENSION.getOrDefault(name.substring(dot + 1).toLowerCase(), type);
+		}
+		return type;
 	}
 
 	private static String truncate(String s, int max) {

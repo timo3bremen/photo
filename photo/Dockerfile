@@ -10,6 +10,8 @@ RUN mvn -B -q -DskipTests package
 # --- Laufzeit ---
 FROM eclipse-temurin:21-jre
 WORKDIR /app
+# ffmpeg/ffprobe: Vorschaubilder und Metadaten für Videos
+RUN apt-get update  && apt-get install -y --no-install-recommends ffmpeg  && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 1001 photo \
  && mkdir -p /data/uploads \
  && chown photo /data/uploads

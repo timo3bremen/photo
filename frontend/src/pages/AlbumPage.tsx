@@ -93,6 +93,7 @@ export function AlbumPage() {
             photos={photoState.data}
             thumbUrl={thumbnailUrl}
             linkTo={(photoId) => `/photos/${photoId}?album=${album.id}`}
+            actions={{ onChanged: reloadAll }}
           />
         )}
       </section>
