@@ -904,3 +904,80 @@ textarea {
 .backend-status--down .backend-status__dot {
   background: #d14343;
 }
+
+/* ---------- Reihenfolge über dem Raster ---------- */
+
+.grid-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.segmented--small label {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.85rem;
+}
+
+/* ---------- Großes Bild mit Blättern ---------- */
+
+.photo-stage {
+  position: relative;
+}
+
+/* Vorschaubild als Platzhalter, bis das Original geladen ist (siehe placeholderStyle). */
+.photo-stage img {
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.photo-stage__arrow {
+  position: absolute;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding-bottom: 0.2rem;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.45);
+  color: #fff;
+  font-size: 2rem;
+  line-height: 1;
+  text-decoration: none;
+  transform: translateY(-50%);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.photo-stage__arrow--prev {
+  left: 0.5rem;
+}
+
+.photo-stage__arrow--next {
+  right: 0.5rem;
+}
+
+.photo-stage:hover .photo-stage__arrow,
+.photo-stage__arrow:focus-visible {
+  opacity: 1;
+}
+
+.photo-stage__arrow:hover {
+  background: rgb(0 0 0 / 0.65);
+}
+
+/* Touch-Geräte kennen kein Hover: Pfeile immer zeigen, etwas dezenter. */
+@media (hover: none) {
+  .photo-stage__arrow {
+    width: 2.25rem;
+    height: 2.25rem;
+    font-size: 1.6rem;
+    opacity: 0.8;
+  }
+}

@@ -1,6 +1,9 @@
+import { useEffect } from 'react'
 import { Link, useParams } from 'react-router'
 import { publicApi } from '../api'
-import { formatDateTime, useLoad } from '../util'
+import { PhotoStage } from '../components/PhotoStage'
+import { RESTORE_SCROLL, rememberFocus } from '../scroll'
+import { formatDateTime, placeholderStyle, useLoad } from '../util'
 import { PublicError } from './PublicAlbumPage'
 
 /** Einzelfoto in einem freigegebenen Album (/s/:token/photos/:id), nur lesend. */
@@ -9,6 +12,15 @@ export function PublicPhotoPage() {
   const token = params.token ?? ''
   const id = Number(params.id)
   const { data: album, error } = useLoad(() => publicApi.album(token), [token])
+
+  useEffect(() => rememberFocus(`/s/${token}`, id), [token, id])
+
+  // Nächstes Foto schon laden, dann geht das Blättern ohne Wartezeit.
+  const position = album ? album.photos.findIndex((p) => p.id === id) : -1
+  const nextPhoto = position >= 0 ? album?.photos[position + 1] : undefined
+  useEffect(() => {
+    if (nextPhoto && !nextPhoto.video) new Image().src = publicApi.photoUrl(token, nextPhoto.id)
+  }, [token, nextPhoto])
 
   if (error) return <PublicError message={error} />
   if (!album) return <p className="muted">Lädt …</p>
@@ -22,12 +34,18 @@ export function PublicPhotoPage() {
 
   return (
     <>
-      <Link to={`/s/${token}`} className="back-link">
+      <Link to={`/s/${token}`} state={RESTORE_SCROLL} className="back-link">
         ← {album.name}
       </Link>
 
       <div className="photo-detail">
-        <div>
+        <PhotoStage
+          prevTo={prev ? `/s/${token}/photos/${prev.id}` : null}
+          nextTo={next ? `/s/${token}/photos/${next.id}` : null}
+          index={index}
+          total={album.photos.length}
+          swipe={!photo.video}
+        >
           {photo.video ? (
             <div className="photo-detail__image">
               <video
@@ -41,29 +59,15 @@ export function PublicPhotoPage() {
             </div>
           ) : (
             <a href={publicApi.photoUrl(token, photo.id)} target="_blank" rel="noreferrer" className="photo-detail__image">
-              <img src={publicApi.photoUrl(token, photo.id)} alt={photo.description ?? 'Foto'} />
+              <img
+                key={photo.id}
+                src={publicApi.photoUrl(token, photo.id)}
+                alt={photo.description ?? 'Foto'}
+                style={placeholderStyle(publicApi.thumbnailUrl(token, photo.id), photo)}
+              />
             </a>
           )}
-          <nav className="photo-nav">
-            {prev ? (
-              <Link to={`/s/${token}/photos/${prev.id}`} className="button button--small">
-                ← Vorheriges
-              </Link>
-            ) : (
-              <span />
-            )}
-            <span className="muted">
-              {index + 1} / {album.photos.length}
-            </span>
-            {next ? (
-              <Link to={`/s/${token}/photos/${next.id}`} className="button button--small">
-                Nächstes →
-              </Link>
-            ) : (
-              <span />
-            )}
-          </nav>
-        </div>
+        </PhotoStage>
 
         <aside className="photo-detail__side">
           {photo.description && (

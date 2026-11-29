@@ -80,6 +80,8 @@ npm run lint       # oxlint
 
 - Benötigt **Node ≥ 22.12** (Vite 8). Siehe `frontend/.node-version` (24). Auf dem Entwicklungsrechner ist das System-Node zu alt, Node 24 kommt über fnm.
 - API-Zugriffe laufen zentral über `src/api.ts`. Bilder und Videos werden per `?access_token=` geladen, weil `<img>`/`<video>` keine Header mitsenden können.
+- Reihenfolge der Fotos: Das Frontend sortiert selbst nach `takenAt` (`src/sorting.ts`, Umschalter „Älteste/Neueste zuerst“, Standard älteste zuerst, gespeichert in `localStorage`). Fotos ohne Datum stehen am Ende. Die Foto-Ansicht blättert (Pfeile, Pfeiltasten, Wischen) in derselben Reihenfolge wie die Liste, aus der man kam (`?album=` bzw. `?from=`).
+- Scroll-Position: `ScrollMemory` merkt sie sich je Adresse und stellt sie bei Browser-Zurück wieder her. Links zurück zu einer Liste (z. B. „← Album“) bekommen `state={RESTORE_SCROLL}` aus `src/scroll.ts`, Blättern zwischen Fotos `KEEP_SCROLL` (mit `replace`). Rasterkacheln tragen `data-photo-id`, damit das zuletzt angesehene Foto beim Zurückkehren sichtbar ist.
 - Uploads laufen per `XMLHttpRequest` (für den Fortschrittsbalken), eine Datei nach der anderen. Handy-Browser pausieren Seiten im Hintergrund: `UploadButton` hält per Wake Lock das Display an und wiederholt abgebrochene Uploads, sobald die Seite wieder sichtbar ist.
 
 ## Deployment

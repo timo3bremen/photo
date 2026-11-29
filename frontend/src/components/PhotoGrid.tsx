@@ -147,7 +147,7 @@ function GridItem({ photo, thumbUrl, to, onMenu, onCaption }: ItemProps) {
   const label = photo.video ? 'Video' : 'Foto'
 
   return (
-    <li className="photo-grid__item" style={{ '--ratio': aspect(photo) } as CSSProperties}>
+    <li className="photo-grid__item" data-photo-id={photo.id} style={{ '--ratio': aspect(photo) } as CSSProperties}>
       <div className="photo-tile">
         <Link
           to={to}

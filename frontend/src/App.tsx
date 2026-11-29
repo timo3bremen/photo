@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router'
 import './App.css'
 import { AuthProvider, useAuth } from './auth'
 import { BackendStatus } from './BackendStatus'
+import { ScrollMemory } from './components/ScrollMemory'
 import { AlbumPage } from './pages/AlbumPage'
 import { AlbumsPage } from './pages/AlbumsPage'
 import { LoginPage } from './pages/LoginPage'
@@ -75,6 +76,7 @@ function PrivateShell() {
 export default function App() {
   return (
     <BrowserRouter>
+      <ScrollMemory />
       <AuthProvider>
         <Routes>
           <Route

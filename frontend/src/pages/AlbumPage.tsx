@@ -1,12 +1,15 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ALBUM_TYPE_LABELS, api, thumbnailUrl } from '../api'
 import { AlbumCard } from '../components/AlbumCard'
 import { AlbumForm } from '../components/AlbumForm'
 import { Modal } from '../components/Modal'
 import { PhotoGrid } from '../components/PhotoGrid'
+import { GridToolbar } from '../components/GridToolbar'
+import { RESTORE_SCROLL } from '../scroll'
 import { ShareDialog } from '../components/ShareDialog'
 import { UploadButton } from '../components/UploadButton'
+import { sortByDate, useSortOrder } from '../sorting'
 import { formatDateRange, useLoad } from '../util'
 
 export function AlbumPage() {
@@ -17,6 +20,8 @@ export function AlbumPage() {
   const allAlbums = useLoad(() => api.albums(), [id])
   const [editing, setEditing] = useState(false)
   const [sharing, setSharing] = useState(false)
+  const [order, setOrder] = useSortOrder()
+  const photos = useMemo(() => (photoState.data ? sortByDate(photoState.data, order) : null), [photoState.data, order])
 
   const album = albumState.data
   const error = albumState.error ?? photoState.error
@@ -41,12 +46,12 @@ export function AlbumPage() {
     )
     if (!ok) return
     await api.deleteAlbum(album.id)
-    navigate(parent ? `/albums/${parent.id}` : '/')
+    navigate(parent ? `/albums/${parent.id}` : '/', { state: RESTORE_SCROLL })
   }
 
   return (
     <>
-      <Link to={parent ? `/albums/${parent.id}` : '/'} className="back-link">
+      <Link to={parent ? `/albums/${parent.id}` : '/'} state={RESTORE_SCROLL} className="back-link">
         ← {parent ? parent.name : 'Alben'}
       </Link>
 
@@ -84,17 +89,20 @@ export function AlbumPage() {
       )}
 
       <section className="section">
-        {photoState.data === null ? (
+        {photos === null ? (
           <p className="muted">Lädt …</p>
-        ) : photoState.data.length === 0 ? (
+        ) : photos.length === 0 ? (
           <p className="muted">Noch keine Fotos in diesem Album.</p>
         ) : (
-          <PhotoGrid
-            photos={photoState.data}
-            thumbUrl={thumbnailUrl}
-            linkTo={(photoId) => `/photos/${photoId}?album=${album.id}`}
-            actions={{ onChanged: reloadAll }}
-          />
+          <>
+            <GridToolbar photos={photos} order={order} onChange={setOrder} />
+            <PhotoGrid
+              photos={photos}
+              thumbUrl={thumbnailUrl}
+              linkTo={(photoId) => `/photos/${photoId}?album=${album.id}`}
+              actions={{ onChanged: reloadAll }}
+            />
+          </>
         )}
       </section>
 

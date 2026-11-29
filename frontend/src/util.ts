@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 
 /** Lädt Daten beim Mounten und wenn sich deps ändern; reload() lädt neu. */
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
@@ -53,4 +53,18 @@ export function formatDuration(seconds: number | null): string {
   const m = Math.floor((total % 3600) / 60)
   const s = String(total % 60).padStart(2, '0')
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
+}
+
+/**
+ * Für das große Bild: Das (meist schon zwischengespeicherte) Vorschaubild steht dahinter,
+ * bis das Original geladen ist. Das Seitenverhältnis hält den Platz frei, damit nichts springt.
+ */
+export function placeholderStyle(
+  thumbUrl: string,
+  size: { width: number | null; height: number | null },
+): CSSProperties {
+  return {
+    backgroundImage: `url("${thumbUrl}")`,
+    aspectRatio: size.width && size.height ? `${size.width} / ${size.height}` : undefined,
+  }
 }
