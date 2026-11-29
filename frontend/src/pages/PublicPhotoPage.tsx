@@ -58,14 +58,14 @@ export function PublicPhotoPage() {
               />
             </div>
           ) : (
-            <a href={publicApi.photoUrl(token, photo.id)} target="_blank" rel="noreferrer" className="photo-detail__image">
+            <div className="photo-detail__image">
               <img
                 key={photo.id}
                 src={publicApi.photoUrl(token, photo.id)}
                 alt={photo.description ?? 'Foto'}
                 style={placeholderStyle(publicApi.thumbnailUrl(token, photo.id), photo)}
               />
-            </a>
+            </div>
           )}
         </PhotoStage>
 

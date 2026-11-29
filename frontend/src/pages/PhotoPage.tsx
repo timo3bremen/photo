@@ -85,14 +85,14 @@ export function PhotoPage() {
               />
             </div>
           ) : (
-            <a href={photoUrl(photo.id)} target="_blank" rel="noreferrer" className="photo-detail__image">
+            <div className="photo-detail__image">
               <img
                 key={photo.id}
                 src={photoUrl(photo.id)}
                 alt={photo.description ?? photo.originalFilename ?? 'Foto'}
                 style={placeholderStyle(thumbnailUrl(photo.id), photo)}
               />
-            </a>
+            </div>
           )}
         </PhotoStage>
 
@@ -281,13 +281,9 @@ function PhotoInfo({ photo }: { photo: Photo }) {
         </dd>
         <dt>Datei</dt>
         <dd className="truncate">
-          {photo.video ? (
-            <a href={photoUrl(photo.id)} download={photo.originalFilename ?? undefined}>
-              {photo.originalFilename ?? 'Herunterladen'}
-            </a>
-          ) : (
-            photo.originalFilename
-          )}
+          <a href={photoUrl(photo.id)} download={photo.originalFilename ?? undefined}>
+            {photo.originalFilename ?? 'Herunterladen'}
+          </a>
         </dd>
         <dt>Hochgeladen</dt>
         <dd>{formatDateTime(photo.uploadedAt)}</dd>
