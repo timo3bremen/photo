@@ -95,6 +95,22 @@ export default function App() {
               </PublicLayout>
             }
           />
+          <Route
+            path="/s/:token/places/:placeId"
+            element={
+              <PublicLayout>
+                <PublicAlbumPage />
+              </PublicLayout>
+            }
+          />
+          <Route
+            path="/s/:token/places/:placeId/photos/:id"
+            element={
+              <PublicLayout>
+                <PublicPhotoPage />
+              </PublicLayout>
+            }
+          />
           <Route path="*" element={<PrivateShell />} />
         </Routes>
       </AuthProvider>

@@ -2,7 +2,9 @@ package com.example.photo.service;
 
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -60,8 +62,28 @@ public class AlbumService {
 	public void delete(Long id) {
 		Album album = find(id);
 		albums.detachChildren(id);
+		albums.findByPlacesId(id).forEach(trip -> trip.getPlaces().remove(album));
 		photos.findByAlbumsId(id, Sort.unsorted()).forEach(p -> p.getAlbums().remove(album));
 		albums.delete(album);
+	}
+
+	/** Legt fest, welche Orte zu einem Urlaub gehören (ersetzt die bisherige Auswahl). */
+	public AlbumDto setPlaces(Long tripId, Set<Long> placeIds) {
+		Album trip = find(tripId);
+		if (trip.getType() != AlbumType.TRIP) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Orte können nur einem Urlaub zugeordnet werden");
+		}
+		Set<Album> places = new HashSet<>();
+		for (Long placeId : placeIds) {
+			Album place = find(placeId);
+			if (place.getType() != AlbumType.PLACE) {
+				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "„" + place.getName() + "“ ist kein Ort");
+			}
+			places.add(place);
+		}
+		trip.getPlaces().clear();
+		trip.getPlaces().addAll(places);
+		return toDto(trip);
 	}
 
 	/** Erstellt einen Freigabe-Link (oder liefert den bestehenden). */
@@ -90,6 +112,15 @@ public class AlbumService {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enddatum liegt vor dem Startdatum");
 		}
 		album.setName(request.name().trim());
+		// Art geändert: Zuordnung Urlaub ↔ Ort passt nicht mehr
+		if (album.getId() != null && album.getType() != request.type()) {
+			if (album.getType() == AlbumType.TRIP) {
+				album.getPlaces().clear();
+			}
+			if (album.getType() == AlbumType.PLACE) {
+				albums.findByPlacesId(album.getId()).forEach(trip -> trip.getPlaces().remove(album));
+			}
+		}
 		album.setType(request.type());
 		album.setDescription(blankToNull(request.description()));
 		album.setStartDate(request.startDate());
@@ -123,6 +154,7 @@ public class AlbumService {
 				photos.countByAlbumsId(a.getId()),
 				coverId,
 				a.getShareToken(),
+				a.getPlaces().stream().map(Album::getId).sorted().toList(),
 				a.getCreatedAt());
 	}
 

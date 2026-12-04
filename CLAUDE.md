@@ -97,4 +97,5 @@ Kurz: Frontend baut Render automatisch nach Push auf `master`. Das Backend wird 
 - Backend: Controller → Service → Repository. DTOs als Records in `web/dto/Dtos.java`. Entities nie direkt als JSON zurückgeben.
 - Neue Endpunkte liegen unter `/api/**` und brauchen einen Login, außer sie werden in `SecurityConfig` ausdrücklich freigegeben.
 - **Album-Freigaben** (QR-Code/Link): `/api/public/shares/{token}/**` ist ohne Login erreichbar, nur `GET`, nur Fotos des freigegebenen Albums (`ShareService` prüft das). Öffentliche DTOs enthalten bewusst **keinen Dateinamen und keine GPS-Daten**. Neue Felder dort nur nach Abwägung ergänzen. Frontend-Route: `/s/:token`.
+- **Orte in Urlauben**: Einem Urlaub (`TRIP`) können Orte (`PLACE`) zugeordnet werden (`Album.places`, Tabelle `trip_place`, `PUT /api/albums/{id}/places`). Ein Ort kann zu mehreren Urlauben gehören und steht weiterhin unter „Orte“. Wird der Urlaub geteilt, sind die Fotos seiner Orte mit freigegeben (`/api/public/shares/{token}/places/{placeId}`, Frontend `/s/:token/places/:placeId`).
 - Neue Backend-Funktionen bekommen einen Test in `ApiIntegrationTest`.

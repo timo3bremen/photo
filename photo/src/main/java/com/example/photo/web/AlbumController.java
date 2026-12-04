@@ -20,6 +20,7 @@ import com.example.photo.service.PhotoService;
 import com.example.photo.web.dto.Dtos.AlbumDto;
 import com.example.photo.web.dto.Dtos.AlbumRequest;
 import com.example.photo.web.dto.Dtos.PhotoDto;
+import com.example.photo.web.dto.Dtos.TripPlacesRequest;
 
 import jakarta.validation.Valid;
 
@@ -60,6 +61,12 @@ public class AlbumController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void delete(@PathVariable Long id) {
 		albums.delete(id);
+	}
+
+	/** Orte eines Urlaubs festlegen. */
+	@PutMapping("/{id}/places")
+	public AlbumDto setPlaces(@PathVariable Long id, @Valid @RequestBody TripPlacesRequest request) {
+		return albums.setPlaces(id, request.placeIds());
 	}
 
 	/** Freigabe-Link erstellen (oder bestehenden liefern). */

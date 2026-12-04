@@ -1,5 +1,6 @@
 package com.example.photo.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -21,6 +22,8 @@ public interface PhotoRepository extends JpaRepository<Photo, Long> {
 	long countByAlbumsId(Long albumId);
 
 	boolean existsByIdAndAlbumsId(Long id, Long albumId);
+
+	boolean existsByIdAndAlbumsIdIn(Long id, Collection<Long> albumIds);
 
 	Optional<Photo> findFirstByAlbumsIdOrderByTakenAtAscIdAsc(Long albumId);
 

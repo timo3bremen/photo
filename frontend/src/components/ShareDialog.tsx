@@ -62,6 +62,12 @@ export function ShareDialog({ album, onChange, onClose }: Props) {
             Erstelle einen Link mit QR-Code. Wer ihn hat, kann <strong>alle Fotos dieses Albums</strong> mit
             Beschreibungen und Kommentaren ansehen – ohne Anmeldung und ohne etwas ändern zu können.
           </p>
+          {album.type === 'TRIP' && album.placeIds.length > 0 && (
+            <p>
+              Die <strong>Orte dieses Urlaubs</strong> ({album.placeIds.length}) werden mit geteilt, auch Orte, die du
+              später zuordnest.
+            </p>
+          )}
           <p className="muted">Unterordner und andere Alben bleiben privat. Du kannst die Freigabe jederzeit beenden.</p>
           {error && <p className="error">{error}</p>}
           <div className="form__actions">

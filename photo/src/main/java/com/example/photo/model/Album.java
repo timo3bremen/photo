@@ -2,6 +2,8 @@ package com.example.photo.model;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
 
 import org.hibernate.annotations.CreationTimestamp;
 
@@ -14,6 +16,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
@@ -52,6 +56,16 @@ public class Album {
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "parent_id")
 	private Album parent;
+
+	/**
+	 * Nur bei Urlauben: Orte, die zu diesem Urlaub gehören. Ein Ort kann zu mehreren Urlauben
+	 * gehören. Wird der Urlaub geteilt, sind die Fotos dieser Orte mit freigegeben.
+	 */
+	@ManyToMany
+	@JoinTable(name = "trip_place",
+			joinColumns = @JoinColumn(name = "trip_id"),
+			inverseJoinColumns = @JoinColumn(name = "place_id"))
+	private Set<Album> places = new HashSet<>();
 
 	/** Zeitraum, vor allem für Urlaube. */
 	private LocalDate startDate;

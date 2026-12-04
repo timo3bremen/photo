@@ -374,6 +374,71 @@ class ApiIntegrationTest {
 				.retrieve().toBodilessEntity(), HttpStatus.NOT_FOUND);
 	}
 
+	@Test
+	void sharedTripIncludesItsPlaces() throws Exception {
+		String token = login("tester", "test-passwort");
+
+		long trip = id(createAlbum(token, "Italien", "TRIP"));
+		long rome = id(createAlbum(token, "Rom", "PLACE"));
+		long other = id(createAlbum(token, "Paris", "PLACE"));
+		long folder = id(createAlbum(token, "Sonstiges", "FOLDER"));
+		long tripPhoto = id(upload(token, trip));
+		long romePhoto = id(upload(token, rome));
+		long otherPhoto = id(upload(token, other));
+
+		// Nur Orte dürfen zugeordnet werden, und nur zu Urlauben
+		expectStatus(() -> setPlaces(token, trip, List.of(folder)), HttpStatus.BAD_REQUEST);
+		expectStatus(() -> setPlaces(token, folder, List.of(rome)), HttpStatus.BAD_REQUEST);
+
+		Map<String, Object> updated = setPlaces(token, trip, List.of(rome));
+		assertThat(((List<?>) updated.get("placeIds")).stream().map(n -> ((Number) n).longValue()).toList()).containsExactly(rome);
+
+		String share = (String) client.post().uri("/api/albums/{id}/share", trip)
+				.header(HttpHeaders.AUTHORIZATION, bearer(token)).retrieve().body(MAP).get("shareToken");
+
+		Map<String, Object> pub = client.get().uri("/api/public/shares/{t}", share).retrieve().body(MAP);
+		assertThat((List<?>) pub.get("photos")).hasSize(1);
+		List<?> places = (List<?>) pub.get("places");
+		assertThat(places).hasSize(1);
+		@SuppressWarnings("unchecked")
+		Map<String, Object> place = (Map<String, Object>) places.get(0);
+		assertThat(place).containsEntry("name", "Rom").containsEntry("photoCount", 1);
+
+		Map<String, Object> pubPlace = client.get().uri("/api/public/shares/{t}/places/{p}", share, rome)
+				.retrieve().body(MAP);
+		assertThat(pubPlace).containsEntry("name", "Rom");
+		assertThat((List<?>) pubPlace.get("photos")).hasSize(1);
+
+		// Fotos von Urlaub und zugeordnetem Ort erreichbar, andere Orte nicht
+		client.get().uri("/api/public/shares/{t}/photos/{p}/file", share, tripPhoto).retrieve().toBodilessEntity();
+		client.get().uri("/api/public/shares/{t}/photos/{p}/file", share, romePhoto).retrieve().toBodilessEntity();
+		expectStatus(() -> client.get().uri("/api/public/shares/{t}/photos/{p}/file", share, otherPhoto)
+				.retrieve().toBodilessEntity(), HttpStatus.NOT_FOUND);
+		expectStatus(() -> client.get().uri("/api/public/shares/{t}/places/{p}", share, other)
+				.retrieve().toBodilessEntity(), HttpStatus.NOT_FOUND);
+
+		// Ort löschen entfernt ihn aus dem Urlaub, damit endet auch die Freigabe seiner Fotos
+		client.delete().uri("/api/albums/{id}", rome).header(HttpHeaders.AUTHORIZATION, bearer(token))
+				.retrieve().toBodilessEntity();
+		assertThat((List<?>) client.get().uri("/api/public/shares/{t}", share).retrieve().body(MAP).get("places"))
+				.isEmpty();
+		expectStatus(() -> client.get().uri("/api/public/shares/{t}/photos/{p}/file", share, romePhoto)
+				.retrieve().toBodilessEntity(), HttpStatus.NOT_FOUND);
+	}
+
+	private Map<String, Object> setPlaces(String token, long tripId, List<Long> placeIds) {
+		return client.put().uri("/api/albums/{id}/places", tripId).header(HttpHeaders.AUTHORIZATION, bearer(token))
+				.contentType(MediaType.APPLICATION_JSON).body(Map.of("placeIds", placeIds))
+				.retrieve().body(MAP);
+	}
+
+	private Map<String, Object> createAlbum(String token, String name, String type) {
+		return client.post().uri("/api/albums").header(HttpHeaders.AUTHORIZATION, bearer(token))
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(Map.of("name", name, "type", type))
+				.retrieve().body(MAP);
+	}
+
 	private Map<String, Object> createAlbum(String token, String name) {
 		return client.post().uri("/api/albums").header(HttpHeaders.AUTHORIZATION, bearer(token))
 				.contentType(MediaType.APPLICATION_JSON)

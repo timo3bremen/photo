@@ -1,19 +1,37 @@
 import { Link } from 'react-router'
-import { thumbnailUrl, type Album } from '../api'
+import { thumbnailUrl, type AlbumType } from '../api'
 import { formatDateRange } from '../util'
 import { Thumb } from './Thumb'
 
-export function AlbumCard({ album }: { album: Album }) {
-  const dates = formatDateRange(album.startDate, album.endDate)
+interface CardAlbum {
+  id: number
+  name: string
+  type: AlbumType
+  photoCount: number
+  coverPhotoId: number | null
+  startDate?: string | null
+  endDate?: string | null
+}
+
+interface Props {
+  album: CardAlbum
+  /** Ziel des Links, Standard: private Album-Seite. */
+  to?: string
+  /** URL des Vorschaubilds, Standard: privates Vorschaubild. */
+  coverUrl?: (photoId: number) => string
+}
+
+export function AlbumCard({ album, to = `/albums/${album.id}`, coverUrl = thumbnailUrl }: Props) {
+  const dates = formatDateRange(album.startDate ?? null, album.endDate ?? null)
   const empty = (
     <span className="album-card__empty" aria-hidden="true">
       {album.type === 'FOLDER' ? '📁' : album.type === 'TRIP' ? '🧳' : '📍'}
     </span>
   )
   return (
-    <Link to={`/albums/${album.id}`} className="album-card">
+    <Link to={to} className="album-card">
       <div className="album-card__cover">
-        {album.coverPhotoId ? <Thumb src={thumbnailUrl(album.coverPhotoId)} alt="" fallback={empty} /> : empty}
+        {album.coverPhotoId ? <Thumb src={coverUrl(album.coverPhotoId)} alt="" fallback={empty} /> : empty}
       </div>
       <div className="album-card__body">
         <strong>{album.name}</strong>

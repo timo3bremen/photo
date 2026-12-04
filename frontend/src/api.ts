@@ -25,6 +25,8 @@ export interface Album {
   coverPhotoId: number | null
   /** Geheimer Schlüssel des Freigabe-Links; null = nicht freigegeben. */
   shareToken: string | null
+  /** Nur bei Urlauben: zugeordnete Orte (werden beim Teilen mit freigegeben). */
+  placeIds: number[]
   createdAt: string
 }
 
@@ -90,6 +92,15 @@ export interface PublicAlbum {
   startDate: string | null
   endDate: string | null
   photos: PublicPhoto[]
+  /** Bei einem geteilten Urlaub: seine Orte. */
+  places: PublicPlace[]
+}
+
+export interface PublicPlace {
+  id: number
+  name: string
+  photoCount: number
+  coverPhotoId: number | null
 }
 
 // ---------- Sitzung ----------
@@ -245,6 +256,8 @@ export const api = {
     request<Album>(`/api/albums/${id}`, { method: 'PUT', body: json(input) }),
   deleteAlbum: (id: number) => request<void>(`/api/albums/${id}`, { method: 'DELETE' }),
   albumPhotos: (id: number) => request<Photo[]>(`/api/albums/${id}/photos`),
+  setTripPlaces: (tripId: number, placeIds: number[]) =>
+    request<Album>(`/api/albums/${tripId}/places`, { method: 'PUT', body: json({ placeIds }) }),
   shareAlbum: (id: number) => request<Album>(`/api/albums/${id}/share`, { method: 'POST' }),
   unshareAlbum: (id: number) => request<void>(`/api/albums/${id}/share`, { method: 'DELETE' }),
 
@@ -291,6 +304,9 @@ export function shareLink(shareToken: string) {
 export const publicApi = {
   album: (shareToken: string) =>
     request<PublicAlbum>(`/api/public/shares/${encodeURIComponent(shareToken)}`, {}, false),
+  /** Ort innerhalb eines geteilten Urlaubs. */
+  place: (shareToken: string, placeId: number) =>
+    request<PublicAlbum>(`/api/public/shares/${encodeURIComponent(shareToken)}/places/${placeId}`, {}, false),
   thumbnailUrl: (shareToken: string, photoId: number) =>
     `${API_URL}/api/public/shares/${encodeURIComponent(shareToken)}/photos/${photoId}/thumbnail?v=${THUMB_VERSION}`,
   photoUrl: (shareToken: string, photoId: number) =>

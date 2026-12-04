@@ -29,7 +29,12 @@ public final class Dtos {
 			long photoCount,
 			Long coverPhotoId,
 			String shareToken,
+			/** Nur bei Urlauben: zugeordnete Orte, sonst leer. */
+			List<Long> placeIds,
 			Instant createdAt) {
+	}
+
+	public record TripPlacesRequest(@NotNull Set<Long> placeIds) {
 	}
 
 	public record AlbumRequest(
@@ -100,6 +105,11 @@ public final class Dtos {
 			String description,
 			LocalDate startDate,
 			LocalDate endDate,
-			List<PublicPhotoDto> photos) {
+			List<PublicPhotoDto> photos,
+			/** Bei geteilten Urlauben: die zugehörigen Orte (mit freigegeben). */
+			List<PublicPlaceDto> places) {
+	}
+
+	public record PublicPlaceDto(Long id, String name, long photoCount, Long coverPhotoId) {
 	}
 }

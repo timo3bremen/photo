@@ -3,17 +3,16 @@ import { Link, useParams } from 'react-router'
 import { publicApi } from '../api'
 import { PhotoStage } from '../components/PhotoStage'
 import { RESTORE_SCROLL, rememberFocus } from '../scroll'
-import { formatDateTime, placeholderStyle, useLoad } from '../util'
+import { formatDateTime, placeholderStyle } from '../util'
+import { useSharedAlbum } from '../sharedAlbum'
 import { PublicError } from './PublicAlbumPage'
 
 /** Einzelfoto in einem freigegebenen Album (/s/:token/photos/:id), nur lesend. */
 export function PublicPhotoPage() {
-  const params = useParams()
-  const token = params.token ?? ''
-  const id = Number(params.id)
-  const { data: album, error } = useLoad(() => publicApi.album(token), [token])
+  const id = Number(useParams().id)
+  const { token, album, base, error } = useSharedAlbum()
 
-  useEffect(() => rememberFocus(`/s/${token}`, id), [token, id])
+  useEffect(() => rememberFocus(base, id), [base, id])
 
   // Nächstes Foto schon laden, dann geht das Blättern ohne Wartezeit.
   const position = album ? album.photos.findIndex((p) => p.id === id) : -1
@@ -34,14 +33,14 @@ export function PublicPhotoPage() {
 
   return (
     <>
-      <Link to={`/s/${token}`} state={RESTORE_SCROLL} className="back-link">
+      <Link to={base} state={RESTORE_SCROLL} className="back-link">
         ← {album.name}
       </Link>
 
       <div className="photo-detail">
         <PhotoStage
-          prevTo={prev ? `/s/${token}/photos/${prev.id}` : null}
-          nextTo={next ? `/s/${token}/photos/${next.id}` : null}
+          prevTo={prev ? `${base}/photos/${prev.id}` : null}
+          nextTo={next ? `${base}/photos/${next.id}` : null}
           index={index}
           total={album.photos.length}
           swipe={!photo.video}

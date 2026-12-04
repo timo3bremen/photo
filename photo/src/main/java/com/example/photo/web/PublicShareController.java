@@ -27,6 +27,12 @@ public class PublicShareController {
 		return shares.album(token);
 	}
 
+	/** Ort innerhalb eines geteilten Urlaubs. */
+	@GetMapping("/places/{placeId}")
+	public PublicAlbumDto place(@PathVariable String token, @PathVariable Long placeId) {
+		return shares.place(token, placeId);
+	}
+
 	@GetMapping("/photos/{photoId}/thumbnail")
 	public ResponseEntity<Resource> thumbnail(@PathVariable String token, @PathVariable Long photoId) {
 		return ImageResponses.serve(shares.thumbnail(token, photoId));

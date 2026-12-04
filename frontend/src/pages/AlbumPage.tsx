@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ALBUM_TYPE_LABELS, api, thumbnailUrl } from '../api'
 import { AlbumCard } from '../components/AlbumCard'
 import { AlbumForm } from '../components/AlbumForm'
@@ -8,6 +8,7 @@ import { PhotoGrid } from '../components/PhotoGrid'
 import { GridToolbar } from '../components/GridToolbar'
 import { RESTORE_SCROLL } from '../scroll'
 import { ShareDialog } from '../components/ShareDialog'
+import { TripPlacesDialog } from '../components/TripPlacesDialog'
 import { UploadButton } from '../components/UploadButton'
 import { sortByDate, useSortOrder } from '../sorting'
 import { formatDateRange, useLoad } from '../util'
@@ -15,11 +16,14 @@ import { formatDateRange, useLoad } from '../util'
 export function AlbumPage() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
+  /** Ort, der aus einem Urlaub heraus geöffnet wurde: „← Urlaub“ statt „← Alben“. */
+  const fromTripId = Number(useSearchParams()[0].get('trip')) || null
   const albumState = useLoad(() => api.album(id), [id])
   const photoState = useLoad(() => api.albumPhotos(id), [id])
   const allAlbums = useLoad(() => api.albums(), [id])
   const [editing, setEditing] = useState(false)
   const [sharing, setSharing] = useState(false)
+  const [choosingPlaces, setChoosingPlaces] = useState(false)
   const [order, setOrder] = useSortOrder()
   const photos = useMemo(() => (photoState.data ? sortByDate(photoState.data, order) : null), [photoState.data, order])
 
@@ -30,7 +34,11 @@ export function AlbumPage() {
 
   const folders = (allAlbums.data ?? []).filter((a) => a.type === 'FOLDER')
   const subfolders = folders.filter((a) => a.parentId === album.id)
-  const parent = folders.find((a) => a.id === album.parentId)
+  const allPlaces = (allAlbums.data ?? []).filter((a) => a.type === 'PLACE')
+  const tripPlaces = album.type === 'TRIP' ? allPlaces.filter((p) => album.placeIds.includes(p.id)) : []
+  const trips = album.type === 'PLACE' ? (allAlbums.data ?? []).filter((a) => a.placeIds.includes(album.id)) : []
+  const fromTrip = trips.find((t) => t.id === fromTripId)
+  const parent = folders.find((a) => a.id === album.parentId) ?? fromTrip
   const dates = formatDateRange(album.startDate, album.endDate)
 
   function reloadAll() {
@@ -77,6 +85,39 @@ export function AlbumPage() {
 
       {album.description && <p className="description">{album.description}</p>}
 
+      {trips.length > 0 && (
+        <ul className="chips">
+          <li className="muted">Gehört zu:</li>
+          {trips.map((t) => (
+            <li key={t.id}>
+              <Link to={`/albums/${t.id}`} className="chip">
+                🧳 {t.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {album.type === 'TRIP' && (
+        <section className="section">
+          <div className="section__header">
+            <h2>Orte</h2>
+            <button type="button" className="button button--small" onClick={() => setChoosingPlaces(true)}>
+              Orte zuordnen
+            </button>
+          </div>
+          {tripPlaces.length === 0 ? (
+            <p className="muted">Noch keine Orte zugeordnet.</p>
+          ) : (
+            <div className="album-grid">
+              {tripPlaces.map((p) => (
+                <AlbumCard key={p.id} album={p} to={`/albums/${p.id}?trip=${album.id}`} />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {subfolders.length > 0 && (
         <section className="section">
           <h2>Unterordner</h2>
@@ -105,6 +146,19 @@ export function AlbumPage() {
           </>
         )}
       </section>
+
+      {choosingPlaces && (
+        <TripPlacesDialog
+          trip={album}
+          places={allPlaces}
+          onClose={() => setChoosingPlaces(false)}
+          onSaved={(trip) => {
+            albumState.setData(trip)
+            allAlbums.reload()
+            setChoosingPlaces(false)
+          }}
+        />
+      )}
 
       {sharing && <ShareDialog album={album} onChange={albumState.setData} onClose={() => setSharing(false)} />}
 
